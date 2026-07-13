@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>قارئ الكتب الذكي</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <style>
+        /* تعريف الألوان كمتغيرات لتسهيل الوضع الليلي */
+        :root {
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --card-bg: #ffffff;
+            --accent-color: #2c3e50;
+            --primary-color: #3498db;
+            --border-color: #ddd;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #1a1a1a;
+            --text-color: #f5f5f5;
+            --card-bg: #2d2d2d;
+            --accent-color: #ecf0f1;
+            --primary-color: #e74c3c;
+            --border-color: #444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: block;
+            padding: 20px;
+        }
+
+        header {
+            display: block;
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .controls {
+            margin-top: 15px;
+        }
+
+        button, label.upload-btn {
+            padding: 10px 20px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            display: inline-block;
+            margin: 5px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        /* تقسيم الواجهة */
+        .main-container {
+            display: block;
+        }
+
+        /* قسم المكتبة والكتب */
+        .library-section {
+            margin-bottom: 40px;
+        }
+
+        .books-grid {
+            display: block;
+            text-align: center;
+        }
+
+        .book-card {
+            display: inline-block;
+            width: 160px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px;
+            margin: 15px;
+            text-align: center;
+            cursor: pointer;
+            vertical-align: top;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .book-card canvas {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 4px;
+            background: #eee;
+        }
+
+        .book-title {
+            font-size: 14px;
+            margin-top: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .book-progress {
+            font-size: 11px;
+            color: #7f8c8d;
+            margin-top: 4px;
+        }
+
+        /* قسم قارئ الكتاب */
+        .reader-section {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .reader-controls {
+            margin-bottom: 15px;
+            background: var(--card-bg);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* حاوية الـ PDF مع دعم موقع العدسة */
+        #pdf-viewer-container {
+            position: relative;
+            display: inline-block;
+            margin: 0 auto;
+            max-width: 100%;
+            border: 3px solid var(--border-color);
+            background: white;
+            overflow: hidden;
+        }
+
+        #pdf-canvas {
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+
+        /* تصميم العدسة المكبرة */
+        .magnifier {
+            position: absolute;
+            border: 3px solid #333;
+            border-radius: 50%;
+            cursor: none;
+            width: 150px;
+            height: 150px;
+            display: none;
+            pointer-events: none;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            background-repeat: no-repeat;
+            z-index: 999;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>قارئ الكتب الإلكترونية الذكي 📚</h1>
+        <div class="controls">
+            <label class="upload-btn">
+                رفع كتاب جديد PDF
+                <input type="file" id="file-input" accept="application/pdf">
+            </label>
+            <button id="theme-toggle">الوضع الليلي 🌙</button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <div class="library-section" id="library-section">
+            <h2>مكتبتي المحلية</h2>
+            <div class="books-grid" id="books-grid">
+                </div>
+        </div>
+
+        <div class="reader-section" id="reader-section">
+            <div class="reader-controls">
+                <button id="close-reader">⬅ العودة للمكتبة</button>
+                <button id="prev-page">الصفحة السابقة</button>
+                <span id="page-num-display">صفحة 0 من 0</span>
+                <button id="next-page">الصفحة التالية</button>
+                <span style="margin-right: 15px; font-size: 12px; color: var(--primary-color);">اضغط واستمر على زر <strong>Z</strong> لتشغيل العدسة المكبرة 🔍</span>
+            </div>
+            
+            <div id="pdf-viewer-container">
+                <canvas id="pdf-canvas"></canvas>
+                <div id="magnifier" class="magnifier"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // إعدادات مكتبة PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+        let db;
+        let currentPdf = null;
+        let currentBookId = null;
+        let currentPageNum = 1;
+        let totalPages = 0;
+        let isZPressed = false;
+
+        // 1. إعداد قاعدة البيانات IndexedDB
+        const request = indexedDB.open("PDFReaderDB", 1);
+        request.onupgradeneeded = function(e) {
+            db = e.target.result;
+            if (!db.objectStoreNames.contains("books")) {
+                db.createObjectStore("books", { keyPath: "id", autoIncrement: true });
+            }
+        };
+        request.onsuccess = function(e) {
+            db = e.target.result;
+            loadLibrary(); // تحميل الكتب فور فتح الموقع
+        };
+
+        // 2. التحكم بالوضع الليلي
+        const themeToggle = document.getElementById('theme-toggle');
+        themeToggle.addEventListener('click', () => {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            if (currentTheme === 'dark') {
+                document.documentElement.removeAttribute('data-theme');
+                themeToggle.innerText = "الوضع الليلي 🌙";
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                themeToggle.innerText = "الوضع المضيء ☀️";
+            }
+        });
+
+        // 3. رفع ملف الـ PDF وحفظه
+        document.getElementById('file-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file || file.type !== "application/pdf") return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const arrayBuffer = event.target.result;
+                
+                // حفظ الملف في IndexedDB
+                const transaction = db.transaction(["books"], "readwrite");
+                const store = transaction.objectStore("books");
+                const bookRecord = {
+                    title: file.name,
+                    data: arrayBuffer,
+                    lastPage: 1
+                };
+                
+                const addRequest = store.add(bookRecord);
+                addRequest.onsuccess = function() {
+                    loadLibrary(); // إعادة تحديث عرض المكتبة
+                };
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // 4. تحميل وعرض المكتبة مع الأغلفة التلقائية
+        function loadLibrary() {
+            const booksGrid = document.getElementById('books-grid');
+            booksGrid.innerHTML = "";
+            
+            const transaction = db.transaction(["books"], "readonly");
+            const store = transaction.objectStore("books");
+            
+            store.openCursor().onsuccess = function(e) {
+                const cursor = e.target.result;
+                if (cursor) {
+                    const book = cursor.value;
+                    const bookId = book.id;
+                    
+                    // إنشاء عنصر الكرت للكتاب
+                    const card = document.createElement('div');
+                    card.className = 'book-card';
+                    card.onclick = () => openBook(bookId);
+                    
+                    const canvas = document.createElement('canvas');
+                    card.appendChild(canvas);
+                    
+                    const title = document.createElement('div');
+                    title.className = 'book-title';
+                    title.innerText = book.title;
+                    card.appendChild(title);
+
+                    const progress = document.createElement('div');
+                    progress.className = 'book-progress';
+                    progress.innerText = `وصلت لصفحة: ${book.lastPage}`;
+                    card.appendChild(progress);
+                    
+                    booksGrid.appendChild(card);
+                    
+                    // توليد الغلاف (الصفحة الأولى) تلقائياً
+                    renderCover(book.data, canvas);
+                    
+                    cursor.continue();
+                }
+            };
+        }
+
+        // دالة لتوليد غلاف مصغر للكتاب
+        function renderCover(arrayBuffer, canvas) {
+            pdfjsLib.getDocument({ data: arrayBuffer }).promise.then(pdf => {
+                return pdf.getPage(1);
+            }).then(page => {
+                const viewport = page.getViewport({ scale: 0.3 }); // حجم مصغر للغلاف
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                
+                page.render({
+                    canvasContext: context,
+                    viewport: viewport
+                });
+            }).catch(err => console.log("خطأ في توليد الغلاف:", err));
+        }
+
+        // 5. فتح الكتاب وقراءته وحفظ الصفحات تلقائياً
+        function openBook(id) {
+            const transaction = db.transaction(["books"], "readonly");
+            const store = transaction.objectStore("books");
+            
+            store.get(id).onsuccess = function(e) {
+                const book = e.target.result;
+                currentBookId = id;
+                currentPageNum = book.lastPage || 1;
+                
+                document.getElementById('library-section').style.display = 'none';
+                document.getElementById('reader-section').style.display = 'block';
+                
+                pdfjsLib.getDocument({ data: book.data }).promise.then(pdf => {
+                    currentPdf = pdf;
+                    totalPages = pdf.numPages;
+                    renderPage(currentPageNum);
+                });
+            };
+        }
+
+        function renderPage(num) {
+            currentPdf.getPage(num).then(page => {
+                const canvas = document.getElementById('pdf-canvas');
+                const ctx = canvas.getContext('2d');
+                
+                // مقياس مريح للقراءة
+                const viewport = page.getViewport({ scale: 1.5 });
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                
+                const renderContext = {
+                    canvasContext: ctx,
+                    viewport: viewport
+                };
+                
+                page.render(renderContext).promise.then(() => {
+                    document.getElementById('page-num-display').innerText = `صفحة ${num} من ${totalPages}`;
+                    // تحديث ميزة الحفظ التلقائي في الخلفية بدون طلب من المستخدم
+                    autoSavePage(num);
+                });
+            });
+        }
+
+        // دالة الحفظ التلقائي في IndexedDB
+        function autoSavePage(num) {
+            const transaction = db.transaction(["books"], "readwrite");
+            const store = transaction.objectStore("books");
+            store.get(currentBookId).onsuccess = function(e) {
+                const book = e.target.result;
+                book.lastPage = num;
+                store.put(book); // حفظ التحديث فوراً
+            };
+        }
+
+        // أزرار التنقل والعودة
+        document.getElementById('prev-page').onclick = () => {
+            if (currentPageNum <= 1) return;
+            currentPageNum--;
+            renderPage(currentPageNum);
+        };
+
+        document.getElementById('next-page').onclick = () => {
+            if (currentPageNum >= totalPages) return;
+            currentPageNum++;
+            renderPage(currentPageNum);
+        };
+
+        document.getElementById('close-reader').onclick = () => {
+            document.getElementById('reader-section').style.display = 'none';
+            document.getElementById('library-section').style.display = 'block';
+            loadLibrary(); // لتحديث أرقام الصفحات المعروضة في القائمة الرئيسية
+        };
+
+        // 6. منطق خاصية العدسة المكبرة بالضغط على زر Z
+        const container = document.getElementById('pdf-viewer-container');
+        const canvas = document.getElementById('pdf-canvas');
+        const magnifier = document.getElementById('magnifier');
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'z') {
+                isZPressed = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key.toLowerCase() === 'z') {
+                isZPressed = false;
+                magnifier.style.display = 'none';
+                canvas.style.cursor = 'default';
+            }
+        });
+
+        container.addEventListener('mousemove', (e) => {
+            if (!isZPressed) return;
+
+            magnifier.style.display = 'block';
+            canvas.style.cursor = 'none';
+
+            // حساب موقع الماوس بالنسبة للحاوية
+            const rect = container.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            // تحريك العدسة لتكون ممركزة حول الماوس
+            magnifier.style.left = (x - magnifier.offsetWidth / 2) + 'px';
+            magnifier.style.top = (y - magnifier.offsetHeight / 2) + 'px';
+
+            // أخذ لقطة مكبرة من الـ Canvas الفعلي
+            const zoomLevel = 2; // درجة التكبير (ضعفان)
+            magnifier.style.backgroundImage = `url(${canvas.toDataURL()})`;
+            magnifier.style.backgroundSize = `${canvas.width * zoomLevel}px ${canvas.height * zoomLevel}px`;
+            
+            // ضبط الإزاحة لتكبير المنطقة الصحيحة تحت الماوس
+            const bgX = (x * zoomLevel) - (magnifier.offsetWidth / 2);
+            const bgY = (y * zoomLevel) - (magnifier.offsetHeight / 2);
+            magnifier.style.backgroundPosition = `-${bgX}px -${bgY}px`;
+        });
+
+        container.addEventListener('mouseleave', () => {
+            magnifier.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
