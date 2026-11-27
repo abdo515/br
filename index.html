@@ -1,452 +1,459 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>قارئ الكتب الذكي</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
-    <style>
-        /* تعريف الألوان كمتغيرات لتسهيل الوضع الليلي */
-        :root {
-            --bg-color: #f4f7f6;
-            --text-color: #333;
-            --card-bg: #ffffff;
-            --accent-color: #2c3e50;
-            --primary-color: #3498db;
-            --border-color: #ddd;
-        }
-
-        [data-theme="dark"] {
-            --bg-color: #1a1a1a;
-            --text-color: #f5f5f5;
-            --card-bg: #2d2d2d;
-            --accent-color: #ecf0f1;
-            --primary-color: #e74c3c;
-            --border-color: #444;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            transition: background-color 0.3s, color 0.3s;
-        }
-
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            display: block;
-            padding: 20px;
-        }
-
-        header {
-            display: block;
-            text-align: center;
-            margin-bottom: 30px;
-            padding-bottom: 20px;
-            border-bottom: 2px solid var(--border-color);
-        }
-
-        .controls {
-            margin-top: 15px;
-        }
-
-        button, label.upload-btn {
-            padding: 10px 20px;
-            background-color: var(--primary-color);
-            color: white;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            font-weight: bold;
-            display: inline-block;
-            margin: 5px;
-        }
-
-        input[type="file"] {
-            display: none;
-        }
-
-        /* تقسيم الواجهة */
-        .main-container {
-            display: block;
-        }
-
-        /* قسم المكتبة والكتب */
-        .library-section {
-            margin-bottom: 40px;
-        }
-
-        .books-grid {
-            display: block;
-            text-align: center;
-        }
-
-        .book-card {
-            display: inline-block;
-            width: 160px;
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 10px;
-            margin: 15px;
-            text-align: center;
-            cursor: pointer;
-            vertical-align: top;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-        }
-
-        .book-card canvas {
-            width: 100%;
-            height: 180px;
-            object-fit: cover;
-            border-radius: 4px;
-            background: #eee;
-        }
-
-        .book-title {
-            font-size: 14px;
-            margin-top: 8px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .book-progress {
-            font-size: 11px;
-            color: #7f8c8d;
-            margin-top: 4px;
-        }
-
-        /* قسم قارئ الكتاب */
-        .reader-section {
-            display: none;
-            text-align: center;
-            margin-top: 20px;
-        }
-
-        .reader-controls {
-            margin-bottom: 15px;
-            background: var(--card-bg);
-            padding: 10px;
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-        }
-
-        /* حاوية الـ PDF مع دعم موقع العدسة */
-        #pdf-viewer-container {
-            position: relative;
-            display: inline-block;
-            margin: 0 auto;
-            max-width: 100%;
-            border: 3px solid var(--border-color);
-            background: white;
-            overflow: hidden;
-        }
-
-        #pdf-canvas {
-            display: block;
-            max-width: 100%;
-            height: auto;
-        }
-
-        /* تصميم العدسة المكبرة */
-        .magnifier {
-            position: absolute;
-            border: 3px solid #333;
-            border-radius: 50%;
-            cursor: none;
-            width: 150px;
-            height: 150px;
-            display: none;
-            pointer-events: none;
-            box-shadow: 0 0 10px rgba(0,0,0,0.5);
-            background-repeat: no-repeat;
-            z-index: 999;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="قارئ PDF يعمل داخل المتصفح. الكتب تبقى على جهازك.">
+<title>قارئ PDF</title>
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('theme'); } catch (e) {}
+  if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+<style>
+:root {
+  --bg: #eceff1; --surface: #fff; --ink: #16202a; --muted: #5d6b78;
+  --line: #d5dbe0; --accent: #0f5c6e; --accent-ink: #fff; --hover: #e1e7ea;
+}
+[data-theme="dark"] {
+  --bg: #11161b; --surface: #1a2128; --ink: #e6ebef; --muted: #93a1ad;
+  --line: #2c3640; --accent: #5cc2d6; --accent-ink: #06222a; --hover: #242d36;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 400 15px/1.6 'IBM Plex Sans Arabic', Tahoma, system-ui, sans-serif;
+}
+button, input { font: inherit; color: inherit; }
+button {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 12px; cursor: pointer; white-space: nowrap;
+}
+button:hover { background: var(--hover); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+button.on { border-color: var(--accent); color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="search"], input[type="number"] {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
+}
+[hidden] { display: none !important; }
+ 
+/* المكتبة */
+.bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.bar h1 { font-size: 18px; font-weight: 600; margin-inline-end: auto; }
+.bar input[type="search"] { width: 220px; }
+#lib { min-height: 100%; }
+.shelf {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 24px 20px; padding: 28px 24px; max-width: 1100px; margin: 0 auto;
+}
+.book { position: relative; cursor: pointer; }
+.book img, .book .ph {
+  width: 100%; aspect-ratio: 3/4; object-fit: cover; display: block;
+  background: #fff; border: 1px solid var(--line); border-radius: 3px;
+}
+.book .t { margin-top: 8px; font-size: 14px; font-weight: 500; line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.book .m { font-size: 12px; color: var(--muted); }
+.book .meter { height: 3px; background: var(--line); margin-top: 6px; border-radius: 2px; }
+.book .meter i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.book .del {
+  position: absolute; top: 6px; inset-inline-start: 6px; padding: 2px 8px; font-size: 12px; display: none;
+}
+.book:hover .del, .book:focus-within .del { display: block; }
+.empty { text-align: center; color: var(--muted); padding: 90px 20px; }
+.empty p + p { margin-top: 4px; font-size: 13px; }
+ 
+/* القارئ */
+#reader { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+.tools {
+  display: flex; align-items: center; gap: 6px; padding: 8px 12px; overflow-x: auto;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.tools .sp { flex: 1; min-width: 8px; }
+.tools .pn { display: flex; align-items: center; gap: 6px; padding: 0 6px; white-space: nowrap; }
+.tools input[type="number"] { width: 64px; text-align: center; }
+#prog { height: 3px; background: var(--line); }
+#prog i { display: block; height: 100%; width: 0; background: var(--accent); }
+.body { flex: 1; display: flex; min-height: 0; position: relative; }
+#panel {
+  width: 300px; flex: none; overflow-y: auto; background: var(--surface);
+  border-inline-end: 1px solid var(--line); padding: 12px 0;
+}
+#panel h2 { font-size: 13px; font-weight: 600; color: var(--muted); padding: 8px 16px 4px; }
+#panel .item {
+  display: flex; justify-content: space-between; gap: 10px; width: 100%;
+  border: 0; border-radius: 0; background: none; text-align: start; padding: 7px 16px; white-space: normal;
+}
+#panel .item:hover { background: var(--hover); }
+#panel .item.cur { background: var(--hover); color: var(--accent); font-weight: 500; }
+#panel .item .pg { color: var(--muted); font-size: 12px; flex: none; }
+#panel .note { padding: 6px 16px; font-size: 13px; color: var(--muted); }
+#panel .row { display: flex; align-items: center; }
+#panel .row .x { border: 0; background: none; padding: 7px 12px; color: var(--muted); }
+#stage { flex: 1; overflow: auto; padding: 16px; }
+#wrap { position: relative; width: fit-content; margin: 0 auto; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+#cv { display: block; background: #fff; }
+#mag {
+  position: absolute; width: 160px; height: 160px; border-radius: 50%; border: 3px solid var(--accent);
+  pointer-events: none; display: none; z-index: 5; background: #fff;
+}
+.inv #cv, .inv #mag { filter: invert(1) hue-rotate(180deg); }
+.toast {
+  position: fixed; bottom: 20px; inset-inline-start: 20px; background: var(--ink); color: var(--bg);
+  padding: 8px 14px; border-radius: 6px; font-size: 14px;
+}
+@media (max-width: 800px) {
+  .bar { padding: 12px 14px; }
+  .bar input[type="search"] { width: 100%; order: 3; }
+  #panel { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 10; max-width: 85%; }
+}
+</style>
 </head>
 <body>
-
-    <header>
-        <h1>قارئ الكتب الإلكترونية الذكي 📚</h1>
-        <div class="controls">
-            <label class="upload-btn">
-                رفع كتاب جديد PDF
-                <input type="file" id="file-input" accept="application/pdf">
-            </label>
-            <button id="theme-toggle">الوضع الليلي 🌙</button>
-        </div>
-    </header>
-
-    <div class="main-container">
-        <div class="library-section" id="library-section">
-            <h2>مكتبتي المحلية</h2>
-            <div class="books-grid" id="books-grid">
-                </div>
-        </div>
-
-        <div class="reader-section" id="reader-section">
-            <div class="reader-controls">
-                <button id="close-reader">⬅ العودة للمكتبة</button>
-                <button id="prev-page">الصفحة السابقة</button>
-                <span id="page-num-display">صفحة 0 من 0</span>
-                <button id="next-page">الصفحة التالية</button>
-                <span style="margin-right: 15px; font-size: 12px; color: var(--primary-color);">اضغط واستمر على زر <strong>Z</strong> لتشغيل العدسة المكبرة 🔍</span>
-            </div>
-            
-            <div id="pdf-viewer-container">
-                <canvas id="pdf-canvas"></canvas>
-                <div id="magnifier" class="magnifier"></div>
-            </div>
-        </div>
+ 
+<main id="lib">
+  <div class="bar">
+    <h1>قارئ PDF</h1>
+    <input type="search" id="q" placeholder="بحث في المكتبة" aria-label="بحث في المكتبة">
+    <button class="theme">الوضع الليلي</button>
+    <label class="primary" style="padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:500;background:var(--accent);color:var(--accent-ink)">
+      إضافة كتب
+      <input type="file" id="file" accept="application/pdf" multiple hidden>
+    </label>
+  </div>
+  <div class="shelf" id="shelf"></div>
+  <div class="empty" id="empty" hidden>
+    <p>المكتبة فارغة.</p>
+    <p>اضغط «إضافة كتب» لاختيار ملفات PDF. تُحفظ على جهازك فقط.</p>
+  </div>
+</main>
+ 
+<section id="reader" hidden>
+  <div class="tools">
+    <button id="back">المكتبة</button>
+    <button id="tpanel">الفهرس</button>
+    <button id="prev">السابقة</button>
+    <span class="pn"><input type="number" id="pg" min="1" aria-label="رقم الصفحة"> / <span id="tot"></span></span>
+    <button id="next">التالية</button>
+    <span class="sp"></span>
+    <button id="zo" aria-label="تصغير">−</button>
+    <button id="fit">ملاءمة</button>
+    <button id="zi" aria-label="تكبير">+</button>
+    <button id="inv" title="عكس ألوان الصفحة">عكس الألوان</button>
+    <button id="mark">علامة</button>
+    <button class="theme">الوضع الليلي</button>
+  </div>
+  <div id="prog"><i></i></div>
+  <div class="body">
+    <aside id="panel"></aside>
+    <div id="stage">
+      <div id="wrap"><canvas id="cv"></canvas><canvas id="mag" width="320" height="320"></canvas></div>
     </div>
-
-    <script>
-        // إعدادات مكتبة PDF.js
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
-
-        let db;
-        let currentPdf = null;
-        let currentBookId = null;
-        let currentPageNum = 1;
-        let totalPages = 0;
-        let isZPressed = false;
-
-        // 1. إعداد قاعدة البيانات IndexedDB
-        const request = indexedDB.open("PDFReaderDB", 1);
-        request.onupgradeneeded = function(e) {
-            db = e.target.result;
-            if (!db.objectStoreNames.contains("books")) {
-                db.createObjectStore("books", { keyPath: "id", autoIncrement: true });
-            }
-        };
-        request.onsuccess = function(e) {
-            db = e.target.result;
-            loadLibrary(); // تحميل الكتب فور فتح الموقع
-        };
-
-        // 2. التحكم بالوضع الليلي
-        const themeToggle = document.getElementById('theme-toggle');
-        themeToggle.addEventListener('click', () => {
-            const currentTheme = document.documentElement.getAttribute('data-theme');
-            if (currentTheme === 'dark') {
-                document.documentElement.removeAttribute('data-theme');
-                themeToggle.innerText = "الوضع الليلي 🌙";
-            } else {
-                document.documentElement.setAttribute('data-theme', 'dark');
-                themeToggle.innerText = "الوضع المضيء ☀️";
-            }
-        });
-
-        // 3. رفع ملف الـ PDF وحفظه
-        document.getElementById('file-input').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (!file || file.type !== "application/pdf") return;
-
-            const reader = new FileReader();
-            reader.onload = function(event) {
-                const arrayBuffer = event.target.result;
-                
-                // حفظ الملف في IndexedDB
-                const transaction = db.transaction(["books"], "readwrite");
-                const store = transaction.objectStore("books");
-                const bookRecord = {
-                    title: file.name,
-                    data: arrayBuffer,
-                    lastPage: 1
-                };
-                
-                const addRequest = store.add(bookRecord);
-                addRequest.onsuccess = function() {
-                    loadLibrary(); // إعادة تحديث عرض المكتبة
-                };
-            };
-            reader.readAsArrayBuffer(file);
-        });
-
-        // 4. تحميل وعرض المكتبة مع الأغلفة التلقائية
-        function loadLibrary() {
-            const booksGrid = document.getElementById('books-grid');
-            booksGrid.innerHTML = "";
-            
-            const transaction = db.transaction(["books"], "readonly");
-            const store = transaction.objectStore("books");
-            
-            store.openCursor().onsuccess = function(e) {
-                const cursor = e.target.result;
-                if (cursor) {
-                    const book = cursor.value;
-                    const bookId = book.id;
-                    
-                    // إنشاء عنصر الكرت للكتاب
-                    const card = document.createElement('div');
-                    card.className = 'book-card';
-                    card.onclick = () => openBook(bookId);
-                    
-                    const canvas = document.createElement('canvas');
-                    card.appendChild(canvas);
-                    
-                    const title = document.createElement('div');
-                    title.className = 'book-title';
-                    title.innerText = book.title;
-                    card.appendChild(title);
-
-                    const progress = document.createElement('div');
-                    progress.className = 'book-progress';
-                    progress.innerText = `وصلت لصفحة: ${book.lastPage}`;
-                    card.appendChild(progress);
-                    
-                    booksGrid.appendChild(card);
-                    
-                    // توليد الغلاف (الصفحة الأولى) تلقائياً
-                    renderCover(book.data, canvas);
-                    
-                    cursor.continue();
-                }
-            };
-        }
-
-        // دالة لتوليد غلاف مصغر للكتاب
-        function renderCover(arrayBuffer, canvas) {
-            pdfjsLib.getDocument({ data: arrayBuffer }).promise.then(pdf => {
-                return pdf.getPage(1);
-            }).then(page => {
-                const viewport = page.getViewport({ scale: 0.3 }); // حجم مصغر للغلاف
-                const context = canvas.getContext('2d');
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-                
-                page.render({
-                    canvasContext: context,
-                    viewport: viewport
-                });
-            }).catch(err => console.log("خطأ في توليد الغلاف:", err));
-        }
-
-        // 5. فتح الكتاب وقراءته وحفظ الصفحات تلقائياً
-        function openBook(id) {
-            const transaction = db.transaction(["books"], "readonly");
-            const store = transaction.objectStore("books");
-            
-            store.get(id).onsuccess = function(e) {
-                const book = e.target.result;
-                currentBookId = id;
-                currentPageNum = book.lastPage || 1;
-                
-                document.getElementById('library-section').style.display = 'none';
-                document.getElementById('reader-section').style.display = 'block';
-                
-                pdfjsLib.getDocument({ data: book.data }).promise.then(pdf => {
-                    currentPdf = pdf;
-                    totalPages = pdf.numPages;
-                    renderPage(currentPageNum);
-                });
-            };
-        }
-
-        function renderPage(num) {
-            currentPdf.getPage(num).then(page => {
-                const canvas = document.getElementById('pdf-canvas');
-                const ctx = canvas.getContext('2d');
-                
-                // مقياس مريح للقراءة
-                const viewport = page.getViewport({ scale: 1.5 });
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-                
-                const renderContext = {
-                    canvasContext: ctx,
-                    viewport: viewport
-                };
-                
-                page.render(renderContext).promise.then(() => {
-                    document.getElementById('page-num-display').innerText = `صفحة ${num} من ${totalPages}`;
-                    // تحديث ميزة الحفظ التلقائي في الخلفية بدون طلب من المستخدم
-                    autoSavePage(num);
-                });
-            });
-        }
-
-        // دالة الحفظ التلقائي في IndexedDB
-        function autoSavePage(num) {
-            const transaction = db.transaction(["books"], "readwrite");
-            const store = transaction.objectStore("books");
-            store.get(currentBookId).onsuccess = function(e) {
-                const book = e.target.result;
-                book.lastPage = num;
-                store.put(book); // حفظ التحديث فوراً
-            };
-        }
-
-        // أزرار التنقل والعودة
-        document.getElementById('prev-page').onclick = () => {
-            if (currentPageNum <= 1) return;
-            currentPageNum--;
-            renderPage(currentPageNum);
-        };
-
-        document.getElementById('next-page').onclick = () => {
-            if (currentPageNum >= totalPages) return;
-            currentPageNum++;
-            renderPage(currentPageNum);
-        };
-
-        document.getElementById('close-reader').onclick = () => {
-            document.getElementById('reader-section').style.display = 'none';
-            document.getElementById('library-section').style.display = 'block';
-            loadLibrary(); // لتحديث أرقام الصفحات المعروضة في القائمة الرئيسية
-        };
-
-        // 6. منطق خاصية العدسة المكبرة بالضغط على زر Z
-        const container = document.getElementById('pdf-viewer-container');
-        const canvas = document.getElementById('pdf-canvas');
-        const magnifier = document.getElementById('magnifier');
-
-        window.addEventListener('keydown', (e) => {
-            if (e.key.toLowerCase() === 'z') {
-                isZPressed = true;
-            }
-        });
-
-        window.addEventListener('keyup', (e) => {
-            if (e.key.toLowerCase() === 'z') {
-                isZPressed = false;
-                magnifier.style.display = 'none';
-                canvas.style.cursor = 'default';
-            }
-        });
-
-        container.addEventListener('mousemove', (e) => {
-            if (!isZPressed) return;
-
-            magnifier.style.display = 'block';
-            canvas.style.cursor = 'none';
-
-            // حساب موقع الماوس بالنسبة للحاوية
-            const rect = container.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
-
-            // تحريك العدسة لتكون ممركزة حول الماوس
-            magnifier.style.left = (x - magnifier.offsetWidth / 2) + 'px';
-            magnifier.style.top = (y - magnifier.offsetHeight / 2) + 'px';
-
-            // أخذ لقطة مكبرة من الـ Canvas الفعلي
-            const zoomLevel = 2; // درجة التكبير (ضعفان)
-            magnifier.style.backgroundImage = `url(${canvas.toDataURL()})`;
-            magnifier.style.backgroundSize = `${canvas.width * zoomLevel}px ${canvas.height * zoomLevel}px`;
-            
-            // ضبط الإزاحة لتكبير المنطقة الصحيحة تحت الماوس
-            const bgX = (x * zoomLevel) - (magnifier.offsetWidth / 2);
-            const bgY = (y * zoomLevel) - (magnifier.offsetHeight / 2);
-            magnifier.style.backgroundPosition = `-${bgX}px -${bgY}px`;
-        });
-
-        container.addEventListener('mouseleave', () => {
-            magnifier.style.display = 'none';
-        });
-    </script>
+  </div>
+</section>
+ 
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+ 
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const toast = msg => {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2800);
+};
+ 
+/* ---------- الوضع الليلي ---------- */
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  store.set('theme', t);
+  document.querySelectorAll('.theme').forEach(b => b.textContent = t === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي');
+}
+document.querySelectorAll('.theme').forEach(b =>
+  b.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+applyTheme(document.documentElement.dataset.theme);
+ 
+/* ---------- قاعدة البيانات ---------- */
+let db;
+function openDB() {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('pdf-reader', 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore('books', { keyPath: 'id', autoIncrement: true });
+      r.result.createObjectStore('files', { keyPath: 'id' });
+    };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+}
+async function patchBook(id, fn) {
+  const s = db.transaction('books', 'readwrite').objectStore('books');
+  const b = await req(s.get(id)); if (!b) return; fn(b); s.put(b);
+}
+ 
+/* ---------- المكتبة ---------- */
+async function makeCover(pdf) {
+  const p = await pdf.getPage(1);
+  const s = 300 / p.getViewport({ scale: 1 }).width;
+  const v = p.getViewport({ scale: s });
+  const c = document.createElement('canvas'); c.width = v.width; c.height = v.height;
+  await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+  return c.toDataURL('image/jpeg', 0.72);
+}
+async function addBook(file) {
+  try {
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+    const cover = await makeCover(pdf);
+    const tx = db.transaction(['books', 'files'], 'readwrite');
+    const id = await req(tx.objectStore('books').add({
+      title: file.name.replace(/\.pdf$/i, ''), cover, pages: pdf.numPages,
+      lastPage: 1, opened: Date.now(), marks: []
+    }));
+    tx.objectStore('files').put({ id, data: buf });
+    await new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = () => no(tx.error); });
+  } catch (e) {
+    toast('تعذّر إضافة الملف: ' + file.name);
+  }
+}
+$('file').onchange = async e => {
+  for (const f of e.target.files) if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) await addBook(f);
+  e.target.value = ''; renderLibrary();
+};
+$('q').oninput = () => renderLibrary();
+ 
+async function renderLibrary() {
+  const all = await req(db.transaction('books').objectStore('books').getAll());
+  const q = $('q').value.trim().toLowerCase();
+  const list = all.filter(b => b.title.toLowerCase().includes(q)).sort((a, b) => b.opened - a.opened);
+  $('empty').hidden = all.length > 0;
+  $('shelf').replaceChildren(...list.map(b => {
+    const el = document.createElement('div'); el.className = 'book';
+    const img = document.createElement('img'); img.src = b.cover; img.alt = '';
+    const t = document.createElement('div'); t.className = 't'; t.textContent = b.title;
+    const m = document.createElement('div'); m.className = 'm';
+    m.textContent = `صفحة ${b.lastPage} من ${b.pages}`;
+    const meter = document.createElement('div'); meter.className = 'meter';
+    const bar = document.createElement('i'); bar.style.width = (b.lastPage / b.pages * 100) + '%';
+    meter.appendChild(bar);
+    const del = document.createElement('button'); del.className = 'del'; del.textContent = 'حذف';
+    del.onclick = async ev => {
+      ev.stopPropagation();
+      if (!confirm('حذف «' + b.title + '» من المكتبة؟')) return;
+      const tx = db.transaction(['books', 'files'], 'readwrite');
+      tx.objectStore('books').delete(b.id); tx.objectStore('files').delete(b.id);
+      tx.oncomplete = renderLibrary;
+    };
+    el.onclick = () => openBook(b.id);
+    el.append(img, t, m, meter, del);
+    return el;
+  }));
+}
+ 
+/* ---------- القارئ ---------- */
+const S = { id: null, book: null, pdf: null, page: 1, total: 0, zoom: parseFloat(store.get('zoom', '1')), chapters: [], task: null };
+let seq = 0, saveTimer = 0;
+ 
+async function openBook(id) {
+  const [book, file] = await Promise.all([
+    req(db.transaction('books').objectStore('books').get(id)),
+    req(db.transaction('files').objectStore('files').get(id))
+  ]);
+  if (!book || !file) return toast('الكتاب غير موجود');
+  try {
+    S.pdf = await pdfjsLib.getDocument({ data: new Uint8Array(file.data.slice(0)) }).promise;
+  } catch (e) { return toast('تعذّر فتح الملف'); }
+  Object.assign(S, { id, book, total: S.pdf.numPages, chapters: [] });
+  book.marks = book.marks || [];
+  $('lib').hidden = true; $('reader').hidden = false;
+  $('tot').textContent = S.total; $('pg').max = S.total;
+  $('panel').hidden = innerWidth <= 800;
+  drawPanel();
+  show(book.lastPage || 1);
+  loadChapters(id);
+  patchBook(id, b => b.opened = Date.now());
+}
+ 
+async function loadChapters(id) {
+  const out = await S.pdf.getOutline().catch(() => null);
+  if (!out) return;
+  const flat = [];
+  (function walk(items, d) {
+    for (const it of items) {
+      flat.push({ title: it.title, dest: it.dest, d });
+      if (it.items && it.items.length) walk(it.items, d + 1);
+    }
+  })(out, 0);
+  const pdf = S.pdf;
+  const res = await Promise.all(flat.map(async c => {
+    try {
+      let dest = c.dest;
+      if (typeof dest === 'string') dest = await pdf.getDestination(dest);
+      if (!Array.isArray(dest)) return null;
+      const r = dest[0];
+      const idx = typeof r === 'object' ? await pdf.getPageIndex(r) : r;
+      return { title: (c.title || '').trim() || 'بدون عنوان', d: Math.min(c.d, 3), page: idx + 1 };
+    } catch (e) { return null; }
+  }));
+  if (S.id !== id) return;
+  S.chapters = res.filter(Boolean);
+  drawPanel();
+}
+ 
+function drawPanel() {
+  const p = $('panel'); p.replaceChildren();
+  const h1 = document.createElement('h2'); h1.textContent = 'الفصول'; p.appendChild(h1);
+  if (!S.chapters.length) {
+    const n = document.createElement('div'); n.className = 'note';
+    n.textContent = S.pdf && S.chapters.length === 0 ? 'لا يوجد فهرس فصول في هذا الملف. استخدم العلامات أو رقم الصفحة.' : '';
+    p.appendChild(n);
+  }
+  const cur = currentChapter();
+  S.chapters.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'item' + (i === cur ? ' cur' : '');
+    b.style.paddingInlineStart = (16 + c.d * 14) + 'px';
+    const t = document.createElement('span'); t.textContent = c.title;
+    const g = document.createElement('span'); g.className = 'pg'; g.textContent = c.page;
+    b.append(t, g);
+    b.onclick = () => { show(c.page); if (innerWidth <= 800) p.hidden = true; };
+    p.appendChild(b);
+  });
+  const h2 = document.createElement('h2'); h2.textContent = 'العلامات'; p.appendChild(h2);
+  const marks = S.book ? S.book.marks : [];
+  if (!marks.length) {
+    const n = document.createElement('div'); n.className = 'note'; n.textContent = 'لا توجد علامات. اضغط «علامة» لحفظ الصفحة الحالية.';
+    p.appendChild(n);
+  }
+  marks.slice().sort((a, b) => a.page - b.page).forEach(m => {
+    const row = document.createElement('div'); row.className = 'row';
+    const b = document.createElement('button'); b.className = 'item'; b.style.flex = '1';
+    const t = document.createElement('span'); t.textContent = 'صفحة ' + m.page;
+    b.appendChild(t); b.onclick = () => show(m.page);
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'حذف العلامة');
+    x.onclick = () => { S.book.marks = S.book.marks.filter(k => k.page !== m.page); saveMarks(); };
+    row.append(b, x); p.appendChild(row);
+  });
+}
+function saveMarks() {
+  const marks = S.book.marks;
+  patchBook(S.id, b => b.marks = marks); drawPanel();
+}
+function currentChapter() {
+  let idx = -1;
+  S.chapters.forEach((c, i) => { if (c.page <= S.page) idx = i; });
+  return idx;
+}
+ 
+async function show(n) {
+  n = Math.max(1, Math.min(S.total, Math.round(n) || 1));
+  S.page = n;
+  const my = ++seq;
+  $('pg').value = n;
+  $('prog').firstElementChild.style.width = (n / S.total * 100) + '%';
+  $('prev').disabled = n <= 1; $('next').disabled = n >= S.total;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => patchBook(S.id, b => b.lastPage = n), 400);
+  const cur = currentChapter();
+  document.querySelectorAll('#panel .item').forEach((el, i) => el.classList.toggle('cur', i === cur));
+ 
+  const page = await S.pdf.getPage(n);
+  if (my !== seq) return;
+  const base = page.getViewport({ scale: 1 });
+  const avail = Math.min($('stage').clientWidth - 32, 1000);
+  const css = avail / base.width * S.zoom;
+  const dpr = window.devicePixelRatio || 1;
+  const vp = page.getViewport({ scale: css * dpr });
+  if (S.task) S.task.cancel();
+  const c = $('cv');
+  c.width = vp.width; c.height = vp.height;
+  c.style.width = vp.width / dpr + 'px'; c.style.height = vp.height / dpr + 'px';
+  S.task = page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+  try { await S.task.promise; } catch (e) { return; }
+  if (my === seq) $('stage').scrollTop = 0;
+}
+ 
+function setZoom(z) {
+  S.zoom = Math.max(0.5, Math.min(3, z)); store.set('zoom', S.zoom); show(S.page);
+}
+$('prev').onclick = () => show(S.page - 1);
+$('next').onclick = () => show(S.page + 1);
+$('pg').onchange = e => show(+e.target.value);
+$('zi').onclick = () => setZoom(S.zoom + 0.25);
+$('zo').onclick = () => setZoom(S.zoom - 0.25);
+$('fit').onclick = () => setZoom(1);
+$('tpanel').onclick = () => { $('panel').hidden = !$('panel').hidden; show(S.page); };
+$('mark').onclick = () => {
+  if (S.book.marks.some(m => m.page === S.page)) return toast('الصفحة مُعلَّمة مسبقًا');
+  S.book.marks.push({ page: S.page }); saveMarks(); toast('أُضيفت علامة على صفحة ' + S.page);
+};
+$('inv').onclick = () => {
+  const on = !document.body.classList.contains('inv');
+  document.body.classList.toggle('inv', on); $('inv').classList.toggle('on', on); store.set('invert', on ? '1' : '0');
+};
+if (store.get('invert', '0') === '1') { document.body.classList.add('inv'); $('inv').classList.add('on'); }
+ 
+function closeReader() {
+  S.task && S.task.cancel(); seq++;
+  clearTimeout(saveTimer);
+  patchBook(S.id, b => b.lastPage = S.page).then(renderLibrary);
+  $('reader').hidden = true; $('lib').hidden = false;
+  S.pdf && S.pdf.destroy(); S.pdf = null; S.id = null;
+}
+$('back').onclick = closeReader;
+ 
+let rz = 0;
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => S.pdf && show(S.page), 200); });
+ 
+/* ---------- لوحة المفاتيح والعدسة ---------- */
+let zDown = false;
+const typing = e => /INPUT|TEXTAREA/.test(e.target.tagName);
+addEventListener('keydown', e => {
+  if (!S.pdf || typing(e)) return;
+  const k = e.key;
+  if (k === 'z' || k === 'Z') zDown = true;
+  else if (k === 'ArrowLeft' || k === 'PageDown') show(S.page + 1);
+  else if (k === 'ArrowRight' || k === 'PageUp') show(S.page - 1);
+  else if (k === 'Home') show(1);
+  else if (k === 'End') show(S.total);
+  else if (k === 'Escape') closeReader();
+});
+addEventListener('keyup', e => {
+  if (e.key === 'z' || e.key === 'Z') { zDown = false; $('mag').style.display = 'none'; }
+});
+$('wrap').addEventListener('mousemove', e => {
+  const mag = $('mag');
+  if (!zDown) { mag.style.display = 'none'; return; }
+  const cv = $('cv'), r = cv.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  const k = cv.width / r.width, sw = 160 / 2.2 * k;
+  mag.style.display = 'block';
+  mag.style.left = (x - 80) + 'px'; mag.style.top = (y - 80) + 'px';
+  const g = mag.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 320);
+  g.drawImage(cv, x * k - sw / 2, y * k - sw / 2, sw, sw, 0, 0, 320, 320);
+});
+$('wrap').addEventListener('mouseleave', () => $('mag').style.display = 'none');
+ 
+/* ---------- البدء ---------- */
+openDB().then(d => { db = d; renderLibrary(); }).catch(() => toast('المتصفح لا يدعم التخزين المحلي'));
+</script>
 </body>
 </html>
+ 
